@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura Wealth | Modern Fintech Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: { brand: { 50: '#f0fdf4', 500: '#10b981', 600: '#059669', 900: '#064e3b' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; color: #0f172a; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .chart-path { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: draw 1.5s ease-out forwards; }
+        @keyframes draw { to { stroke-dashoffset: 0; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // --- Mock Data ---
+        const funds = [
+            { id: 1, name: "Aura Bluechip Direct Plan", category: "Large Cap", risk: "High", cagr1: 14.2, cagr3: 18.5, cagr5: 15.1, expense: 0.55, aum: "45,210", nav: 184.2, trend: [100, 105, 102, 110, 115, 130, 125, 140, 145, 160, 155, 184.2], tags: ["✨ Best for Long-Term Wealth"], news: "Aura Bluechip increases stake in IT sector amid tech rally." },
+            { id: 2, name: "Nexus Midcap Opportunities", category: "Mid Cap", risk: "Very High", cagr1: 28.4, cagr3: 22.1, cagr5: 19.8, expense: 0.72, aum: "12,400", nav: 88.5, trend: [40, 45, 42, 55, 60, 58, 70, 75, 72, 80, 85, 88.5], tags: ["🔥 High Growth Potential"], news: "Midcap indices hit all-time highs; Nexus fund leads the pack." },
+            { id: 3, name: "Summit Flexi Cap Growth", category: "Flexi Cap", risk: "High", cagr1: 19.1, cagr3: 20.4, cagr5: 17.5, expense: 0.65, aum: "32,100", nav: 112.4, trend: [80, 82, 85, 84, 90, 95, 92, 100, 105, 108, 110, 112.4], tags: [], news: "Flexi cap funds see massive inflows this quarter." },
+            { id: 4, name: "Vanguard Small Cap Index", category: "Small Cap", risk: "Very High", cagr1: 35.2, cagr3: 28.7, cagr5: 22.1, expense: 0.40, aum: "8,500", nav: 65.2, trend: [30, 28, 35, 40, 38, 45, 50, 48, 55, 60, 62, 65.2], tags: ["🎯 Smart Recommendation"], news: "Small caps show volatility, but long-term prospects remain strong." },
+            { id: 5, name: "SafeHaven Liquid Fund", category: "Debt", risk: "Low", cagr1: 6.8, cagr3: 5.9, cagr5: 6.1, expense: 0.15, aum: "55,000", nav: 1024.5, trend: [1000, 1002, 1005, 1007, 1010, 1012, 1015, 1017, 1020, 1022, 1023, 1024.5], tags: ["🛡️ Capital Protection"], news: "Interest rate pauses make liquid funds an attractive short-term park." },
+            { id: 6, name: "Pioneer ELSS Tax Saver", category: "ELSS", risk: "High", cagr1: 16.5, cagr3: 19.2, cagr5: 16.8, expense: 0.68, aum: "18,200", nav: 95.6, trend: [60, 65, 62, 70, 75, 78, 80, 85, 82, 90, 92, 95.6], tags: ["💰 Tax Saving (80C)"], news: "Investors rush to ELSS funds ahead of financial year-end." },
+            { id: 7, name: "Global Innovation Fund", category: "Thematic", risk: "Very High", cagr1: 42.1, cagr3: 15.4, cagr5: 20.5, expense: 0.95, aum: "5,400", nav: 142.8, trend: [80, 75, 85, 100, 110, 105, 120, 130, 125, 135, 140, 142.8], tags: [], news: "Tech stocks globally see a massive resurgence." },
+            { id: 8, name: "Steady Returns Balanced", category: "Hybrid", risk: "Moderate", cagr1: 11.2, cagr3: 12.5, cagr5: 11.8, expense: 0.50, aum: "22,500", nav: 125.4, trend: [90, 92, 95, 98, 100, 105, 108, 110, 115, 118, 122, 125.4], tags: [], news: "Hybrid funds gain popularity among conservative equity investors." },
+            { id: 9, name: "Green Energy ESG Direct", category: "Thematic", risk: "High", cagr1: 24.5, cagr3: 26.2, cagr5: 21.4, expense: 0.85, aum: "9,100", nav: 78.9, trend: [40, 42, 45, 50, 55, 60, 58, 65, 70, 72, 75, 78.9], tags: ["🌱 ESG Compliant"], news: "Govt subsidies boost green energy sector valuations." },
+            { id: 10, name: "Alpha Next 50 Index", category: "Large Cap", risk: "High", cagr1: 15.8, cagr3: 17.2, cagr5: 14.5, expense: 0.20, aum: "14,800", nav: 210.5, trend: [150, 155, 152, 160, 165, 170, 180, 185, 190, 195, 205, 210.5], tags: [], news: "Next 50 index outperforms Nifty 50 this month." }
+        ];
+
+        // --- Helper Components ---
+        const Icon = ({ path, className = "w-5 h-5" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d={path} />
+            </svg>
+        );
+        const icons = {
+            search: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
+            trendingUp: "M23 6l-9.5 9.5-5-5L1 18",
+            shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+            chevronRight: "M9 18l6-6-6-6",
+            x: "M18 6L6 18M6 6l12 12",
+            checkCircle: "M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3"
+        };
+
+        const Sparkline = ({ data, color }) => {
+            const min = Math.min(...data), max = Math.max(...data);
+            const range = max - min || 1;
+            const points = data.map((val, i) => `${(i / (data.length - 1)) * 100},${100 - ((val - min) / range) * 100}`).join(" L ");
+            return (
+                <svg className="w-full h-12 overflow-visible" preserveAspectRatio="none">
+                    <path d={`M ${points}`} fill="none" stroke={color} strokeWidth="2" className="chart-path" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+            );
+        };
+
+        const LargeChart = ({ data, color }) => {
+            const min = Math.min(...data), max = Math.max(...data);
+            const range = max - min || 1;
+            const points = data.map((val, i) => `${(i / (data.length - 1)) * 100},${100 - ((val - min) / range) * 100}`).join(" L ");
+            const fillPoints = `M 0,100 L ${points} L 100,100 Z`;
+            
+            return (
+                <div className="relative w-full h-64 mt-6">
+                    <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 100">
+                        <defs>
+                            <linearGradient id="gradient" x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0%" stopColor={color} stopOpacity="0.2"/>
+                                <stop offset="100%" stopColor={color} stopOpacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <path d={fillPoints} fill="url(#gradient)" className="fade-in" />
+                        <path d={`M ${points}`} fill="none" stroke={color} strokeWidth="2" className="chart-path" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                    {/* Fake Grid lines */}
+                    <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10">
+                        <div className="border-b border-gray-900 w-full h-0"></div>
+                        <div className="border-b border-gray-900 w-full h-0"></div>
+                        <div className="border-b border-gray-900 w-full h-0"></div>
+                        <div className="border-b border-gray-900 w-full h-0"></div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Main Application ---
+        const App = () => {
+            const [view, setView] = useState('home'); // home, detail, compare
+            const [activeFundId, setActiveFundId] = useState(null);
+            const [compareIds, setCompareIds] = useState([]);
+            const [checkoutState, setCheckoutState] = useState({ isOpen: false, step: 1, type: 'SIP', amount: '' });
+            const [searchQuery, setSearchQuery] = useState("");
+
+            const activeFund = funds.find(f => f.id === activeFundId);
+            const compareList = funds.filter(f => compareIds.includes(f.id));
+            const filteredFunds = funds.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+            const toggleCompare = (id, e) => {
+                e.stopPropagation();
+                if (compareIds.includes(id)) setCompareIds(compareIds.filter(cid => cid !== id));
+                else if (compareIds.length < 3) setCompareIds([...compareIds, id]);
+                else alert("You can compare up to 3 funds.");
+            };
+
+            const openCheckout = (e) => {
+                if(e) e.stopPropagation();
+                setCheckoutState({ isOpen: true, step: 1, type: 'SIP', amount: '' });
+            };
+
+            // --- Views ---
+            const renderHome = () => (
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div className="flex justify-between items-end mb-8">
+                        <div>
+                            <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Explore Funds</h1>
+                            <p className="text-gray-500 mt-1">Discover and invest in top-performing mutual funds.</p>
+                        </div>
+                        {compareIds.length > 0 && (
+                            <button onClick={() => setView('compare')} className="bg-gray-900 text-white px-6 py-2 rounded-full font-medium shadow-sm hover:shadow-md transition-all flex items-center space-x-2">
+                                <span>Compare ({compareIds.length})</span>
+                                <Icon path={icons.chevronRight} className="w-4 h-4" />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+                        {/* Sidebar */}
+                        <div className="hidden md:block col-span-1 space-y-6">
+                            <div className="bg-white p-5 rounded-2xl shadow-sm ring-1 ring-gray-100">
+                                <h3 className="font-semibold text-gray-900 mb-4">Filters</h3>
+                                <div className="space-y-3">
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600 focus:ring-brand-500" /> <span className="text-sm text-gray-600">Equity</span></label>
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600 focus:ring-brand-500" /> <span className="text-sm text-gray-600">Debt</span></label>
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600 focus:ring-brand-500" /> <span className="text-sm text-gray-600">Hybrid</span></label>
+                                </div>
+                                <hr className="my-4 border-gray-100" />
+                                <h3 className="font-semibold text-gray-900 mb-4">Risk Level</h3>
+                                <div className="space-y-3">
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600" /> <span className="text-sm text-gray-600">Low</span></label>
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600" /> <span className="text-sm text-gray-600">Moderate</span></label>
+                                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" className="rounded text-brand-600" /> <span className="text-sm text-gray-600">High</span></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Grid */}
+                        <div className="col-span-1 md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {filteredFunds.map((fund) => {
+                                const isSelected = compareIds.includes(fund.id);
+                                const isPositive = fund.cagr3 > 0;
+                                const color = isPositive ? '#10b981' : '#ef4444'; // emerald-500 or red-500
+                                
+                                return (
+                                    <div key={fund.id} onClick={() => { setActiveFundId(fund.id); setView('detail'); }} className="bg-white p-5 rounded-2xl shadow-sm ring-1 ring-gray-100 hover:shadow-md hover:ring-gray-200 transition-all cursor-pointer group flex flex-col justify-between">
+                                        <div>
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div className="flex gap-2 mb-2 flex-wrap">
+                                                    {fund.tags.map(tag => <span key={tag} className="text-[10px] font-semibold tracking-wide bg-brand-50 text-brand-600 px-2 py-1 rounded-md">{tag}</span>)}
+                                                </div>
+                                                <button onClick={(e) => toggleCompare(fund.id, e)} className={`text-xs px-2 py-1 rounded-md border transition-colors ${isSelected ? 'bg-gray-900 text-white border-gray-900' : 'text-gray-500 border-gray-200 hover:border-gray-400'}`}>
+                                                    {isSelected ? 'Added' : '+ Compare'}
+                                                </button>
+                                            </div>
+                                            <h3 className="font-semibold text-gray-900 text-lg leading-tight group-hover:text-brand-600 transition-colors">{fund.name}</h3>
+                                            <div className="flex items-center space-x-3 text-xs text-gray-500 mt-2">
+                                                <span className="bg-gray-100 px-2 py-1 rounded">{fund.category}</span>
+                                                <span className="flex items-center"><Icon path={icons.shield} className="w-3 h-3 mr-1"/> {fund.risk}</span>
+                                            </div>
+                                        </div>
+
+                                        <div className="my-4">
+                                            <Sparkline data={fund.trend} color={color} />
+                                        </div>
+
+                                        <div className="flex justify-between items-end border-t border-gray-50 pt-4">
+                                            <div>
+                                                <p className="text-xs text-gray-500 mb-1">3Y Annualised</p>
+                                                <p className={`text-xl font-bold ${isPositive ? 'text-emerald-500' : 'text-red-500'}`}>{fund.cagr3}%</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-xs text-gray-500 mb-1">Expense Ratio</p>
+                                                <p className="text-sm font-semibold text-gray-900">{fund.expense}%</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDetail = () => {
+                if (!activeFund) return null;
+                const isPositive = activeFund.cagr3 > 0;
+                const color = isPositive ? '#10b981' : '#ef4444';
+                
+                return (
+                    <div className="max-w-5xl mx-auto px-4 py-8 fade-in relative">
+                        <button onClick={() => setView('home')} className="text-gray-500 hover:text-gray-900 mb-6 flex items-center text-sm font-medium transition-colors">
+                            <Icon path="M15 18l-6-6 6-6" className="w-4 h-4 mr-1" /> Back to funds
+                        </button>
+                        
+                        <div className="bg-white rounded-3xl shadow-sm ring-1 ring-gray-100 p-8 mb-8">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <div className="flex gap-2 mb-3">
+                                        <span className="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded font-medium">{activeFund.category}</span>
+                                        <span className="bg-rose-50 text-rose-600 text-xs px-2 py-1 rounded font-medium">{activeFund.risk} Risk</span>
+                                    </div>
+                                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">{activeFund.name}</h1>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-sm text-gray-500 mb-1">Current NAV</p>
+                                    <p className="text-3xl font-bold text-gray-900">₹{activeFund.nav}</p>
+                                </div>
+                            </div>
+
+                            <LargeChart data={activeFund.trend} color={color} />
+                            
+                            <div className="flex justify-between mt-6 border-t border-gray-100 pt-6">
+                                <div>
+                                    <p className="text-sm text-gray-500">1Y Return</p>
+                                    <p className={`text-lg font-bold ${activeFund.cagr1 > 0 ? 'text-emerald-500' : 'text-red-500'}`}>{activeFund.cagr1}%</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500">3Y Return</p>
+                                    <p className={`text-lg font-bold ${activeFund.cagr3 > 0 ? 'text-emerald-500' : 'text-red-500'}`}>{activeFund.cagr3}%</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm text-gray-500">5Y Return</p>
+                                    <p className={`text-lg font-bold ${activeFund.cagr5 > 0 ? 'text-emerald-500' : 'text-red-500'}`}>{activeFund.cagr5}%</p>
+                                </div>
+                                <div className="hidden sm:block">
+                                    <p className="text-sm text-gray-500">AUM</p>
+                                    <p className="text-lg font-semibold text-gray-900">₹{activeFund.aum} Cr</p>
+                                </div>
+                                <div className="hidden sm:block">
+                                    <p className="text-sm text-gray-500">Expense Ratio</p>
+                                    <p className="text-lg font-semibold text-gray-900">{activeFund.expense}%</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-24">
+                            <div className="bg-white rounded-3xl shadow-sm ring-1 ring-gray-100 p-8">
+                                <h3 className="text-lg font-bold text-gray-900 mb-4">Fund Insights</h3>
+                                <div className="bg-blue-50 text-blue-800 p-4 rounded-xl text-sm leading-relaxed">
+                                    <p className="font-semibold mb-1">Market Context</p>
+                                    {activeFund.news}
+                                </div>
+                                <div className="mt-6 flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                                    <span className="text-gray-600 font-medium">Fund Manager</span>
+                                    <span className="text-gray-900 font-semibold">Anand Radhakrishnan</span>
+                                </div>
+                            </div>
+                            <div className="bg-white rounded-3xl shadow-sm ring-1 ring-gray-100 p-8">
+                                <h3 className="text-lg font-bold text-gray-900 mb-4">Risk-o-meter</h3>
+                                <div className="w-full h-32 relative flex items-end justify-center overflow-hidden">
+                                    <div className="w-48 h-48 border-[24px] border-gray-100 rounded-full border-t-red-500 border-r-orange-400 border-b-yellow-400 border-l-green-400 rotate-45 transform"></div>
+                                    <div className="absolute bottom-0 bg-white px-4 py-1 rounded-full text-sm font-bold text-gray-900 shadow-sm ring-1 ring-gray-200 transform -translate-y-2">
+                                        {activeFund.risk}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Sticky CTA */}
+                        <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray-200 p-4 z-40 transform transition-transform">
+                            <div className="max-w-5xl mx-auto flex justify-between items-center">
+                                <div className="hidden sm:block">
+                                    <p className="font-bold text-gray-900">{activeFund.name}</p>
+                                    <p className="text-sm text-gray-500">NAV: ₹{activeFund.nav}</p>
+                                </div>
+                                <div className="flex space-x-4 w-full sm:w-auto">
+                                    <button onClick={() => { setCheckoutState({...checkoutState, isOpen: true, type: 'LUMPSUM'}); }} className="flex-1 sm:flex-none px-8 py-3 rounded-xl border-2 border-brand-600 text-brand-600 font-bold hover:bg-brand-50 transition-colors">One-time</button>
+                                    <button onClick={() => { setCheckoutState({...checkoutState, isOpen: true, type: 'SIP'}); }} className="flex-1 sm:flex-none px-8 py-3 rounded-xl bg-brand-600 text-white font-bold hover:bg-brand-700 transition-colors shadow-lg shadow-brand-500/30">Start SIP</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderCompare = () => (
+                <div className="max-w-7xl mx-auto px-4 py-8 fade-in">
+                    <button onClick={() => setView('home')} className="text-gray-500 hover:text-gray-900 mb-6 flex items-center text-sm font-medium transition-colors">
+                        <Icon path="M15 18l-6-6 6-6" className="w-4 h-4 mr-1" /> Back to listing
+                    </button>
+                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight mb-8">Compare Funds</h1>
+                    
+                    <div className="bg-white rounded-3xl shadow-sm ring-1 ring-gray-100 overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr>
+                                    <th className="p-6 border-b border-gray-100 bg-gray-50 font-semibold text-gray-500 w-1/4">Metrics</th>
+                                    {compareList.map(f => (
+                                        <th key={f.id} className="p-6 border-b border-gray-100 bg-white w-1/4">
+                                            <div className="flex justify-between items-start">
+                                                <h3 className="font-bold text-gray-900 text-lg">{f.name}</h3>
+                                                <button onClick={() => setCompareIds(compareIds.filter(id => id !== f.id))} className="text-gray-400 hover:text-red-500"><Icon path={icons.x} className="w-5 h-5"/></button>
+                                            </div>
+                                            <p className="text-xs font-normal text-gray-500 mt-1">{f.category}</p>
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {[
+                                    { label: '3Y Returns', key: 'cagr3', fmt: val => <span className={val > 0 ? 'text-emerald-500 font-bold' : 'text-red-500 font-bold'}>{val}%</span> },
+                                    { label: '1Y Returns', key: 'cagr1', fmt: val => <span className={val > 0 ? 'text-emerald-500' : 'text-red-500'}>{val}%</span> },
+                                    { label: 'Risk Level', key: 'risk', fmt: val => val },
+                                    { label: 'Expense Ratio', key: 'expense', fmt: val => `${val}%` },
+                                    { label: 'Fund Size (AUM)', key: 'aum', fmt: val => `₹${val} Cr` },
+                                    { label: 'Current NAV', key: 'nav', fmt: val => `₹${val}` }
+                                ].map((row, idx) => (
+                                    <tr key={idx} className="hover:bg-gray-50 transition-colors">
+                                        <td className="p-6 border-b border-gray-100 font-medium text-gray-700">{row.label}</td>
+                                        {compareList.map(f => (
+                                            <td key={f.id} className="p-6 border-b border-gray-100 text-gray-900">
+                                                {row.fmt(f[row.key])}
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        {compareList.length === 0 && <div className="p-12 text-center text-gray-500">No funds selected for comparison.</div>}
+                    </div>
+                </div>
+            );
+
+            // --- Checkout Modal ---
+            const renderCheckout = () => {
+                if (!checkoutState.isOpen) return null;
+                const { step, type, amount } = checkoutState;
+                const fund = activeFund || funds[0]; // fallback
+
+                return (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm fade-in">
+                        <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all">
+                            
+                            {/* Header */}
+                            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                                <div>
+                                    <h2 className="text-lg font-bold text-gray-900">Invest in {fund.name}</h2>
+                                    <p className="text-sm text-gray-500">{type} Setup</p>
+                                </div>
+                                <button onClick={() => setCheckoutState({...checkoutState, isOpen: false})} className="p-2 bg-gray-200 rounded-full text-gray-600 hover:bg-gray-300 transition-colors">
+                                    <Icon path={icons.x} className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            {/* Body Steps */}
+                            <div className="p-6 flex-grow relative min-h-[300px]">
+                                {step === 1 && (
+                                    <div className="space-y-6 fade-in">
+                                        <div className="flex bg-gray-100 p-1 rounded-xl">
+                                            <button onClick={() => setCheckoutState({...checkoutState, type: 'SIP'})} className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all ${type === 'SIP' ? 'bg-white shadow text-gray-900' : 'text-gray-500'}`}>Monthly SIP</button>
+                                            <button onClick={() => setCheckoutState({...checkoutState, type: 'LUMPSUM'})} className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all ${type === 'LUMPSUM' ? 'bg-white shadow text-gray-900' : 'text-gray-500'}`}>One-time</button>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-2">Enter Amount</label>
+                                            <div className="relative">
+                                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 text-xl font-medium">₹</span>
+                                                <input type="number" value={amount} onChange={(e) => setCheckoutState({...checkoutState, amount: e.target.value})} className="w-full pl-10 pr-4 py-4 bg-white border-2 border-gray-200 rounded-xl text-2xl font-bold text-gray-900 focus:outline-none focus:border-brand-500 focus:ring-0 transition-colors" placeholder="5,000" autoFocus />
+                                            </div>
+                                            <div className="mt-4 bg-brand-50 p-4 rounded-xl">
+                                                <p className="text-xs text-brand-600 font-medium uppercase tracking-wide">Projected value in 5 Years</p>
+                                                <p className="text-lg font-bold text-brand-900 mt-1">
+                                                    ₹{amount ? (Number(amount) * (type === 'SIP' ? 60 : 1) * 1.45).toLocaleString('en-IN', {maximumFractionDigits:0}) : '0'} 
+                                                    <span className="text-sm font-medium text-brand-600 ml-2">(~12% CAGR)</span>
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                                {step === 2 && (
+                                    <div className="space-y-4 fade-in">
+                                        <h3 className="font-semibold text-gray-900">Select Payment Method</h3>
+                                        {['UPI (GPay, PhonePe)', 'Net Banking', 'Auto-Debit Setup (Mandate)'].map((method, i) => (
+                                            <label key={i} className="flex items-center justify-between p-4 border border-gray-200 rounded-xl cursor-pointer hover:border-brand-500 hover:bg-brand-50 transition-colors">
+                                                <span className="font-medium text-gray-900">{method}</span>
+                                                <input type="radio" name="payment" className="w-5 h-5 text-brand-600 focus:ring-brand-500" defaultChecked={i===0} />
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                {step === 3 && (
+                                    <div className="flex flex-col items-center justify-center h-full text-center space-y-4 fade-in">
+                                        <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-500 mb-4 animate-bounce">
+                                            <Icon path={icons.checkCircle} className="w-10 h-10" />
+                                        </div>
+                                        <h3 className="text-2xl font-bold text-gray-900">Order Placed!</h3>
+                                        <p className="text-gray-500">Your {type} of ₹{amount} for {fund.name} is being processed. It usually takes 2-3 working days for units to be allocated.</p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Footer Actions */}
+                            <div className="p-6 border-t border-gray-100 bg-gray-50 flex space-x-4">
+                                {step > 1 && step < 3 && <button onClick={() => setCheckoutState({...checkoutState, step: step - 1})} className="px-6 py-3 rounded-xl font-bold text-gray-600 hover:bg-gray-200 transition-colors">Back</button>}
+                                {step < 3 ? (
+                                    <button onClick={() => setCheckoutState({...checkoutState, step: step + 1})} disabled={!amount && step === 1} className="flex-1 bg-brand-600 text-white font-bold py-3 rounded-xl hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-lg shadow-brand-500/30">
+                                        {step === 1 ? 'Continue to Payment' : `Pay ₹${amount}`}
+                                    </button>
+                                ) : (
+                                    <button onClick={() => { setCheckoutState({...checkoutState, isOpen: false}); setView('home'); }} className="flex-1 bg-gray-900 text-white font-bold py-3 rounded-xl hover:bg-black transition-colors">Go to Dashboard</button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen pb-24">
+                    {/* Navigation */}
+                    <nav className="bg-white border-b border-gray-200 sticky top-0 z-30">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="flex justify-between items-center h-16">
+                                <div className="flex items-center cursor-pointer" onClick={() => setView('home')}>
+                                    <div className="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center mr-3">
+                                        <span className="text-white font-bold text-xl">A</span>
+                                    </div>
+                                    <span className="font-bold text-xl tracking-tight text-gray-900">Aura<span className="text-brand-600">Wealth</span></span>
+                                </div>
+                                <div className="flex-1 max-w-lg px-8 hidden sm:block">
+                                    <div className="relative">
+                                        <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Icon path={icons.search} className="w-4 h-4 text-gray-400"/></span>
+                                        <input type="text" value={searchQuery} onChange={(e)=>setSearchQuery(e.target.value)} className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-full leading-5 bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 sm:text-sm transition-colors" placeholder="Search mutual funds..." />
+                                    </div>
+                                </div>
+                                <div className="flex items-center space-x-4">
+                                    <div className="w-8 h-8 rounded-full bg-gray-200 border-2 border-white shadow-sm overflow-hidden">
+                                        <img src="https://i.pravatar.cc/100" alt="Profile" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </nav>
+
+                    {/* Router / Main Content */}
+                    <main>
+                        {view === 'home' && renderHome()}
+                        {view === 'detail' && renderDetail()}
+                        {view === 'compare' && renderCompare()}
+                    </main>
+
+                    {/* Modals */}
+                    {renderCheckout()}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
